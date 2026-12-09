@@ -37,7 +37,7 @@ Rules:
 - No violence, gore, or frightening villains. Mild peril must be resolved gently.
 - Give the story a clear beginning, middle, and end.
 - Do not state the moral as a sentence. Let the events carry it.
-- Output only the story, with a title on the first line.
+- Reply with the story between <story> and </story> tags, with a title on the first line inside them.
 """
 
 _lo, _hi = WORD_RANGES["5-6"]
@@ -87,7 +87,7 @@ def build_request(category: str, request: str, age: int) -> dict:
             "type": "text",
             "text": (
                 f"{CATEGORIES[category]}\n\n{band}\n\n"
-                f"Example story in this style:\n\n{story_text(example)}"
+                f"Example story in this style:\n\n<story>\n{story_text(example)}\n</story>"
             ),
         },
     ]
@@ -107,13 +107,13 @@ def revise_request(category: str, request: str, age: int, draft: str, fixes: lis
     req = build_request(category, request, age)
     req["messages"] = [
         {"role": "user", "content": request},
-        {"role": "assistant", "content": draft},
+        {"role": "assistant", "content": f"<story>\n{draft}\n</story>"},
         {
             "role": "user",
             "content": (
                 "Rewrite the story to fix these problems, keeping the characters and plot where possible:\n- "
                 + "\n- ".join(fixes)
-                + "\nOutput only the revised story, with a title on the first line."
+                + "\nReply with the revised story in <story> tags, with a title on the first line."
             ),
         },
     ]
@@ -125,11 +125,11 @@ def change_request(category: str, request: str, age: int, story: str, change: st
     req = build_request(category, request, age)
     req["messages"] = [
         {"role": "user", "content": request},
-        {"role": "assistant", "content": story},
+        {"role": "assistant", "content": f"<story>\n{story}\n</story>"},
         {"role": "user", "content": (
             f"Please change the story like this: {change}\n"
             "Keep everything else the same where possible. The safety rules still apply. "
-            "Output only the revised story, with a title on the first line."
+            "Reply with the revised story in <story> tags, with a title on the first line."
         )},
     ]
     return req
