@@ -1,6 +1,12 @@
 [server]
 # Only this computer can open the page, so nobody else can use your API key.
 address = "localhost"
+# Lets the page load the font in static/fonts from this computer.
+enableStaticServing = true
+
+[client]
+# Hides the Deploy button.
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
@@ -13,3 +19,10 @@ backgroundColor = "#141a33"
 secondaryBackgroundColor = "#1f2747"
 textColor = "#f4f1ea"
 baseRadius = "large"
+font = "Nunito"
+
+[[theme.fontFaces]]
+family = "Nunito"
+url = "app/static/fonts/Nunito.woff2"
+weight = "200 1000"
+style = "normal"

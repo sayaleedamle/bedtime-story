@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from bedtime import Story, history
+from bedtime import Story, history, read_minutes
 
 from . import STORY_TAB
 
@@ -21,7 +21,7 @@ def _open(story: Story) -> None:
 def render() -> None:
     """List recent stories by title, with the one on screen highlighted."""
     with st.sidebar:
-        st.subheader("📚 Recently read")
+        st.subheader(":material/history: Recently read")
         try:
             stories = history.recent(HOW_MANY)
         except Exception as exc:  # a history fault must not break the page
@@ -36,4 +36,4 @@ def render() -> None:
             shown = current is not None and current.text == story.text
             st.button(title, key=f"history-{history.story_id(story.text)}", on_click=_open,
                       args=(story,), type="primary" if shown else "secondary",
-                      help=f"Age {story.age}", use_container_width=True)
+                      help=f"Age {story.age} · about {read_minutes(len(story.text.split()))} min read", use_container_width=True)

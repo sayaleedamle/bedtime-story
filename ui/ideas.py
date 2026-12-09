@@ -5,10 +5,10 @@ Category keys must match the story categories, and band keys the age bands.
 
 # category -> (tab label, line under the tabs)
 THEMES = {
-    "bedtime_adventure": ("🌙 Adventures", "Gentle journeys that end safe and sound at home."),
-    "animal_friend": ("🐾 Friends", "Kind animals who learn to trust each other."),
-    "everyday_life_lesson": ("🏡 Everyday", "Little moments that feel big at the time."),
-    "silly_funny": ("🤪 Silly", "Mix-ups and giggles before lights out."),
+    "bedtime_adventure": (":material/explore: Adventures", "Gentle journeys that end safe and sound at home."),
+    "animal_friend": (":material/pets: Friends", "Kind animals who learn to trust each other."),
+    "everyday_life_lesson": (":material/home: Everyday", "Little moments that feel big at the time."),
+    "silly_funny": (":material/mood: Silly", "Mix-ups and giggles before lights out."),
 }
 
 # age band -> category -> [(icon, card title, story idea), ...]

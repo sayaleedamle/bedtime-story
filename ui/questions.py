@@ -4,16 +4,18 @@ import streamlit as st
 
 from bedtime import Declined, Story, ask_about_story, get_client
 
+QUESTIONS_HEIGHT = 200  # in pixels
+
 
 def render(story: Story) -> None:
-    """Draw the questions asked so far and the box for a new one."""
+    """Draw the questions asked so far, newest first, and the box for a new one."""
     # Questions belong to one story: a new or changed story starts a fresh list.
     if st.session_state.get("qa_story") != story.text:
         st.session_state.qa_story = story.text
         st.session_state.qa = []
 
     with st.container(border=True):
-        conversation = st.container()
+        conversation = st.container(height=QUESTIONS_HEIGHT)  # scrolls inside itself
         problem = None
         with st.form("ask", clear_on_submit=True, border=False):
             question = st.text_input("Any questions about the story?", max_chars=300,
@@ -31,10 +33,13 @@ def render(story: Story) -> None:
                     problem = "I couldn't answer just now. Please try again."
         # Filled after the form, so the newest answer shows straight away.
         with conversation:
-            for asked, answer, _ in st.session_state.qa:
-                with st.chat_message("user", avatar="🧒"):
-                    st.text(asked)
-                with st.chat_message("assistant", avatar="🌙"):
-                    st.text(answer)
             if problem:
                 st.warning(problem)
+            if not st.session_state.qa:
+                st.caption("Ask anything about the story and the answer will show up here.")
+            # Newest first, so a new answer is never hidden below the fold of this small box.
+            for asked, answer, _ in reversed(st.session_state.qa):
+                with st.chat_message("user", avatar=":material/child_care:"):
+                    st.text(asked)
+                with st.chat_message("assistant", avatar=":material/dark_mode:"):
+                    st.text(answer)

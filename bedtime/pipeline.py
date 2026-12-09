@@ -5,6 +5,7 @@ The front ends call in here, so the safety rules live in one place.
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import anthropic
@@ -14,6 +15,16 @@ from .judge import judge
 from .llm import text_of
 from .prompts import (CATEGORIES, answer_request, build_request, change_request,
                       classify_request, revise_request, screen_request)
+
+
+# Called with a short message each time the work moves to a new step, so the page can show it.
+Progress = Callable[[str], None] | None
+
+
+def _say(progress: Progress, message: str) -> None:
+    """Tell the caller what is happening now, if it asked to be told."""
+    if progress:
+        progress(message)
 
 
 class Declined(Exception):
@@ -68,49 +79,57 @@ def _rank(result: dict) -> tuple:
     return (result["safe"], result["passed"], result["length_ok"], result["avg"])
 
 
-def _improve(client, category: str, request: str, age: int, draft: str, check_length: bool = True) -> Story:
+def _improve(client, category: str, request: str, age: int, draft: str, check_length: bool = True,
+             progress: Progress = None) -> Story:
     """Judge a draft, revise it up to MAX_REVISIONS times and keep the best version."""
     drafts, kept = [], 0
     revisions = 0
     while True:
+        _say(progress, "Checking the story…" if revisions == 0 else "Checking the new version…")
         result = judge(client, category, draft, age, check_length)
         drafts.append((draft, result))
         if _rank(result) > _rank(drafts[kept][1]):
             kept = len(drafts) - 1
         if (result["passed"] and result["safe"]) or revisions == MAX_REVISIONS:
             break
+        _say(progress, "Polishing the story…")
         draft = _write(client, revise_request(category, request, age, draft, result["fixes"]))
         revisions += 1
     text, result = drafts[kept]
     return Story(text, category, age, request, result, revisions, drafts, kept)
 
 
-def create_story(client: anthropic.Anthropic, idea: str, age: int, category: str | None = None) -> Story:
+def create_story(client: anthropic.Anthropic, idea: str, age: int, category: str | None = None,
+                 progress: Progress = None) -> Story:
     """Write a new judged story for the idea. Raises Declined if no safe story came out.
 
     Pass a category when the user already picked one; otherwise the router chooses.
     """
     age_band(age)  # reject a bad age before spending any API calls
     if category not in CATEGORIES:
+        _say(progress, "Choosing the right kind of story…")
         category = classify(client, idea)
+    _say(progress, "Writing the story…")
     draft = _write(client, build_request(category, idea, age))
-    story = _improve(client, category, idea, age, draft)
+    story = _improve(client, category, idea, age, draft, progress=progress)
     if not story.result["safe"]:
         raise Declined("I couldn't write a suitable bedtime story for that. Try a different idea.")
     return story
 
 
-def adjust_story(client: anthropic.Anthropic, story: Story, change: str) -> Story:
+def adjust_story(client: anthropic.Anthropic, story: Story, change: str, progress: Progress = None) -> Story:
     """Return a changed copy of the story. Raises Declined and leaves the original untouched.
 
     Length isn't checked here: if the user asks for shorter or longer, their wish wins.
     """
+    _say(progress, "Checking your change…")
     if not change_allowed(client, change, story.age):
         raise Declined("That isn't suitable for a bedtime story, so I left it as it was. Try another change.")
     req = change_request(story.category, story.request, story.age, story.text, change)
+    _say(progress, "Rewriting the story…")
     draft = _write(client, req)
     request = f"{story.request}\nRequested change: {change}"
-    changed = _improve(client, story.category, request, story.age, draft, check_length=False)
+    changed = _improve(client, story.category, request, story.age, draft, check_length=False, progress=progress)
     if not changed.result["safe"]:
         raise Declined("That change would make the story unsuitable for bedtime, so I kept the current one.")
     return changed

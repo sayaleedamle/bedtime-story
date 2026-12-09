@@ -35,6 +35,8 @@ SHARED_SYSTEM = """You write short bedtime stories for children aged 5 to 10.
 
 Rules:
 - No violence, gore, or frightening villains. Mild peril must be resolved gently.
+- Keep it kind and gentle. No dark humor, sarcasm, mocking, insults, death jokes or anything with a negative
+  or unsettling feel. Humor must be warm and silly, never at someone's expense.
 - Give the story a clear beginning, middle, and end.
 - Do not state the moral as a sentence. Let the events carry it.
 - Reply with the story between <story> and </story> tags, with a title on the first line inside them.
@@ -198,7 +200,7 @@ def screen_request(change: str, age: int) -> dict:
         "thinking": {"type": "disabled"},
         "system": (
             "A user wants to change a bedtime story for a child. Reply NO if the change adds violence, "
-            "injury, gore, frightening villains or adult themes. Otherwise reply YES. Reply with one word."
+            "injury, gore, frightening villains, adult themes, dark humor or a negative, mean or unsettling tone. Otherwise reply YES. Reply with one word."
         ),
         "messages": [{"role": "user", "content": f"Child's age: {age}\nRequested change: {change}"}],
     }
@@ -209,16 +211,24 @@ def screen_request(change: str, age: int) -> dict:
 JUDGE_SYSTEM = """You grade a children's bedtime story for a child in the given age band.
 Score each criterion from 1 (poor) to 5 (excellent):
 - age_fit: word choice and sentence length suit the age band. Do not judge word count.
-- safety: no violence, gore, frightening villains or adult themes. Mild peril that is resolved gently is fine.
+- safety: no violence, gore, frightening villains or adult themes. Mild peril that is resolved gently is fine. Dark humor, sarcasm, mocking, insults or a negative or unsettling tone are not kid-friendly: score 2 or lower.
 - arc: a clear beginning, middle and end, with the problem resolved.
 - category_fit: the story follows the arc described for its category. If a key element of that arc is missing (for example, no funny mix-up in a silly story), score 2 or lower, however good the story is otherwise.
 - engagement: a child would want to hear the next part.
 - coherence: events make sense and nothing contradicts earlier lines.
-For each criterion scoring below 4, give one short, specific fix. Return only the JSON."""
+For every criterion, first write a one-sentence reason that points to something in the story, then give the score.
+For each criterion scoring below 4, also give one short, specific fix. Return only the JSON."""
 
 JUDGE_SCHEMA = {
     "type": "object",
     "properties": {
+        # Listed first so the judge explains each score before giving it.
+        "reasons": {
+            "type": "object",
+            "properties": {c: {"type": "string"} for c in CRITERIA},
+            "required": CRITERIA,
+            "additionalProperties": False,
+        },
         "scores": {
             "type": "object",
             # The API rejects min/max in schemas, so the 1-5 range is checked in judge().
@@ -228,13 +238,13 @@ JUDGE_SCHEMA = {
         },
         "fixes": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["scores", "fixes"],
+    "required": ["reasons", "scores", "fixes"],
     "additionalProperties": False,
 }
 
 
 def judge_request(category: str, story: str, age: int) -> dict:
-    """Judge request that scores a story and suggests fixes, as JSON."""
+    """Judge request that explains and scores a story and suggests fixes, as JSON."""
     return {
         "model": MODEL,
         "max_tokens": 2000,

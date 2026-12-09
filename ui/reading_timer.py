@@ -6,7 +6,7 @@ from datetime import datetime
 
 import streamlit as st
 
-from bedtime import analytics, history
+from bedtime import analytics, history, read_minutes
 
 # Most time one tick may add, so a sleeping computer isn't counted as reading.
 MAX_GAP = 5.0
@@ -59,7 +59,7 @@ def show() -> None:
     visit["last_tick"] = now
 
     minutes, seconds = divmod(int(visit["row"]["seconds"]), 60)
-    st.caption(f"⏱ {minutes}:{seconds:02d} on this story")
+    st.caption(f":material/timer: {minutes}:{seconds:02d} on this story · about {read_minutes(story.text.count(' ') + 1)} min to read")
     try:
         analytics.save_visit(visit["row"])
     except Exception as exc:  # a logging fault must not spoil the story

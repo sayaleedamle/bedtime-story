@@ -4,14 +4,19 @@ import json
 
 import anthropic
 
-from .config import (CRITERIA, LENGTH_BUFFER, PASS_AVG, PASS_FLOOR, SAFETY_MIN,
+from .config import (CRITERIA, LENGTH_BUFFER, PASS_AVG, PASS_FLOOR, SAFETY_MIN, WEIGHTS,
                      WORD_RANGES, age_band)
 from .llm import text_of
 from .prompts import judge_request
 
 
+def weighted_average(scores: dict) -> float:
+    """The average score, with each criterion counting as much as its weight says."""
+    return sum(scores[c] * WEIGHTS[c] for c in CRITERIA) / sum(WEIGHTS[c] for c in CRITERIA)
+
+
 def judge(client: anthropic.Anthropic, category: str, story: str, age: int, check_length: bool = True) -> dict:
-    """Return scores, suggested fixes and the pass and safety flags for a story."""
+    """Return scores with the reason for each, suggested fixes, the weighted average and the pass and safety flags."""
     resp = client.messages.create(**judge_request(category, story, age))
     if resp.stop_reason == "max_tokens":
         raise ValueError("Judge output was cut off; raise max_tokens.")
@@ -26,9 +31,10 @@ def judge(client: anthropic.Anthropic, category: str, story: str, age: int, chec
     if not length_ok:
         fixes.append(f"Length is {words} words; the target for this age is {low} to {high} words.")
 
-    avg = sum(scores.values()) / len(CRITERIA)
+    avg = weighted_average(scores)
     return {
         "scores": scores,
+        "reasons": data["reasons"],
         "fixes": fixes,
         "words": words,
         "length_ok": length_ok,

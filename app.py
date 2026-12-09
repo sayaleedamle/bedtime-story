@@ -5,12 +5,12 @@ Run `streamlit run app.py`
 
 import streamlit as st
 
-from ui import (CHOOSE_TAB, JUDGE_TAB, STORY_TAB, choose_tab, history_panel,
+from ui import (CHOOSE_TAB, JUDGE_TAB, STORY_TAB, choose_tab, chrome, history_panel,
                 revisions_tab, story_tab)
 
-st.set_page_config(page_title="Bedtime Stories", page_icon="🌙")
-st.title("🌙 Bedtime Stories")
-st.caption("Choose a story or dream one up, then listen, change it or save it.")
+st.set_page_config(page_title="Bedtime Stories", page_icon="🌙", layout="wide")
+chrome.style()
+chrome.sidebar_header()  # first, so it sits above the list of recent stories
 st.session_state.pop("notice", None)  # messages last for one run only
 st.session_state.setdefault("rounds", [])  # shared by the tabs
 
@@ -25,3 +25,4 @@ with judging:
     revisions_tab.render(st.session_state.rounds)
 # Also after the story tab, so a story just opened is already in the list.
 history_panel.render()
+chrome.sidebar_tip()

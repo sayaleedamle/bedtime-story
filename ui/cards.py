@@ -2,39 +2,56 @@
 
 import streamlit as st
 
-# Accent colour for each theme's cards.
-ACCENTS = {
-    "bedtime_adventure": "#8ea2ff",
-    "animal_friend": "#6fd3a8",
-    "everyday_life_lesson": "#f2b84b",
-    "silly_funny": "#ff8fb1",
+from bedtime import read_minutes
+from bedtime.config import WORD_RANGES
+
+# Each theme's picture colours (top, bottom) and its button colour. Together they make the set.
+# Gold is kept for the active state only, so none of these is gold.
+COLOURS = {
+    "bedtime_adventure": ("#3d4fa8", "#1b2560", "#9aaeff"),
+    "animal_friend": ("#2f8a6d", "#175244", "#7fdbb3"),
+    "everyday_life_lesson": ("#b8613f", "#7a3a3a", "#f5a982"),
+    "silly_funny": ("#b8478a", "#6b2a73", "#ff9cc0"),
 }
 
 _STYLE = """
 <style>
 [class*="st-key-card-"] {
-    background: linear-gradient(160deg, #232c52 0%, #1a2142 100%);
-    border: 1px solid #323d6b; border-top: 4px solid var(--accent);
-    border-radius: 18px; padding: 1.1rem 1.1rem 1rem; min-height: 17rem;
+    background: #1b2347; border: 1px solid rgba(255,255,255,.1); border-radius: 20px;
+    padding: 0 1.1rem 1.1rem; overflow: hidden;
     transition: transform .15s ease, box-shadow .15s ease;
 }
 [class*="st-key-card-"]:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.35); }
-.story-card { text-align: center; min-height: 11.5rem; }
-.story-card .icon { font-size: 2.8rem; line-height: 1.2; }
-.story-card .age {
-    display: inline-block; margin: .4rem 0 .5rem; padding: .1rem .7rem; border-radius: 999px;
-    font-size: .75rem; font-weight: 600; letter-spacing: .03em;
-    color: var(--accent); border: 1px solid var(--accent);
+.story-card .art {
+    margin: 0 -1.1rem .9rem; height: 7.4rem; display: grid; place-items: center; font-size: 3.6rem;
+    background:
+        radial-gradient(2px 2px at 18% 24%, rgba(255,255,255,.7), transparent),
+        radial-gradient(1.5px 1.5px at 78% 30%, rgba(255,255,255,.55), transparent),
+        radial-gradient(1.5px 1.5px at 62% 78%, rgba(255,255,255,.5), transparent),
+        linear-gradient(135deg, var(--top), var(--bottom));
 }
-.story-card .title { font-size: 1.15rem; font-weight: 700; margin-bottom: .35rem; }
-.story-card .text { font-size: .92rem; line-height: 1.45; opacity: .78; }
+.story-card .art span { filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+.story-card .meta { display: flex; gap: .4rem; justify-content: center; flex-wrap: wrap; margin-bottom: .55rem; }
+.story-card .meta span {
+    padding: .1rem .65rem; border-radius: 999px; font-size: .78rem; font-weight: 700;
+    color: #e8ebf7; background: rgba(255,255,255,.1);
+}
+.story-card .title { font-size: 1.2rem; font-weight: 800; text-align: center; margin-bottom: .4rem; }
+/* Two lines tall, so every card's button lines up. */
+.story-card .text { font-size: .97rem; line-height: 1.6; text-align: center; color: #dadef0; min-height: 3.2rem; }
+[class*="st-key-card-"] button {
+    background: var(--button); color: #141a33; border: 0; font-weight: 800;
+}
+[class*="st-key-card-"] button:hover { filter: brightness(1.1); color: #141a33; }
+[class*="st-key-card-"] button p { color: #141a33; }
 </style>
 """
 
 
 def add_style(theme: str) -> None:
     """Load the card styles, coloured for the chosen theme."""
-    st.html(_STYLE + f'<style>[class*="st-key-card-"] {{ --accent: {ACCENTS[theme]}; }}</style>')
+    top, bottom, button = COLOURS[theme]
+    st.html(_STYLE + f'<style>[class*="st-key-card-"] {{ --top: {top}; --bottom: {bottom}; --button: {button}; }}</style>')
 
 
 def idea_card(key: str, icon: str, title: str, description: str, band: str, on_click, args) -> None:
@@ -42,10 +59,11 @@ def idea_card(key: str, icon: str, title: str, description: str, band: str, on_c
 
     The text comes from ui/ideas.py only, never from a user or the model.
     """
+    minutes = read_minutes(sum(WORD_RANGES[band]) // 2)
     with st.container(key=f"card-{key}"):
         st.markdown(
-            f'<div class="story-card"><div class="icon">{icon}</div>'
-            f'<div class="age">AGES {band.replace("-", "–")}</div>'
+            f'<div class="story-card"><div class="art"><span>{icon}</span></div>'
+            f'<div class="meta"><span>about {minutes} min read</span><span>Ages {band.replace("-", "–")}</span></div>'
             f'<div class="title">{title}</div><div class="text">{description}</div></div>',
             unsafe_allow_html=True,
         )

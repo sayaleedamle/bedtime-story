@@ -1,0 +1,422 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  /* The same rounded font as the rest of the app, served from the project's static folder. */
+  @font-face { font-family: Nunito; src: url('/app/static/fonts/Nunito.woff2') format('woff2'); font-weight: 200 1000; }
+  * { box-sizing: border-box; }
+  /* Reader settings arrive as variables set from the script: --zoom, --text, --paper, --edge, --ink, --mark. */
+  :root { --zoom: 1; --text: 1; --paper: #fbefb8; --edge: #e2cf86; --ink: #3b3320; --mark: #ffcf5c; }
+  body { margin: 0; font-family: Nunito, system-ui, sans-serif; color: #f4f1ea;
+         height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  body.full { padding: 18px 28px; background: #141a33; }   /* fullscreen: the app's night colour around the book */
+  /* Fullscreen: keep the page book-shaped (about 4:3) and centred instead of stretching across a wide screen. */
+  body.full #stage { width: min(100%, 120vh); margin: 0 auto; }
+  body.full .sheet { justify-content: center; padding-left: 3.4em; padding-right: 2.6em; }
+  body.full nav, body.full .nav { width: min(100%, 120vh); margin-left: auto; margin-right: auto; }
+  /* Translucent arrows on the page itself: faint until the pointer is near, and hidden while scrolling. */
+  .edge { position: absolute; top: 50%; z-index: 3; transform: translateY(-50%); width: 2.6rem; height: 4.2rem;
+          padding: 0; border: 0; border-radius: 1.3rem; background: rgba(128,128,128,.2); color: var(--ink);
+          display: flex; align-items: center; justify-content: center; opacity: .55; cursor: pointer;
+          transition: opacity .2s, background .2s; }
+  .edge:hover, .edge:focus-visible { opacity: 1; background: rgba(128,128,128,.4); }
+  .edge:disabled { opacity: 0; pointer-events: none; }
+  .edge .i { width: 1.6rem; height: 1.6rem; stroke-width: 2.4; }
+  #edgePrev { left: .6rem; } #edgeNext { right: .6rem; }
+  body.scrolling .edge { display: none; }
+  #stage { perspective: 3200px; flex: 1; min-height: 0; position: relative;
+           overflow: hidden; padding-bottom: 18px; }
+  /* Everything inside a sheet is sized in em, so zoom only has to change the sheet's font size. */
+  .sheet { height: 100%; position: relative; overflow-y: auto; backface-visibility: hidden;
+           font-size: calc(max(20px, min(2.2vh, 1.6vw)) * var(--zoom)); padding: 1.6em 2.2em 1.2em 2.6em;
+           border-radius: 6px 18px 18px 6px; color: var(--ink); transform-origin: left center;
+           background: linear-gradient(90deg, var(--edge) 0, var(--paper) 1.1em, var(--paper) 100%);
+           border: 1px solid rgba(128,128,128,.25);
+           box-shadow: 0 6px 14px rgba(0,0,0,.4);
+           font-family: Georgia, "Times New Roman", serif; line-height: 1.6;
+           display: flex; flex-direction: column; }
+  /* While a page turns, the old page is copied onto .ghost so both pages can be seen. */
+  .ghost { position: absolute; inset: 0 0 18px 0; height: auto; overflow: hidden; pointer-events: none; }
+  /* The shadow the turning page casts on the page beneath it. */
+  #shade { position: absolute; inset: 0 0 18px 0; z-index: 1; opacity: 0; pointer-events: none;
+           border-radius: 6px 18px 18px 6px;
+           background: linear-gradient(90deg, rgba(30,20,10,.65), rgba(30,20,10,.25) 60%, rgba(30,20,10,.1)); }
+  p { margin: 0 0 .9em; font-size: calc(1em * var(--text)); }
+  .speaking { background: var(--mark); border-radius: 4px; }
+  .head { font-size: .65em; text-align: center; opacity: .6; margin-bottom: 1.5em; font-style: italic; }
+  .cover { margin: auto; text-align: center; }
+  .cover .moon .i { width: 3.2em; height: 3.2em; stroke: #c98a1a; stroke-width: 1.6; }
+  .cover h1, .scrolltitle { font-size: 2.1em; line-height: 1.3; margin: .4em 0; }
+  .scrolltitle { font-size: 1.7em; text-align: center; margin: .2em 0 .1em; }
+  .hint { font-size: .75em; opacity: .65; margin-top: .3em; text-align: center; }
+  .scrolltitle + .hint { margin-bottom: 1.6em; }
+  .end { text-align: center; margin-top: auto; padding-top: 1em; opacity: .65; font-style: italic; letter-spacing: .08em; }
+  .scroll .end { margin-top: 1.2em; }
+  nav { display: flex; gap: .5rem; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+  .i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+       stroke-linejoin: round; vertical-align: -3px; }
+  button { font: inherit; font-size: 14px; font-weight: 600; padding: .45rem .8rem; border: 1px solid #323d6b;
+           border-radius: .7rem; background: #1f2747; color: inherit; cursor: pointer; }
+  button:hover:enabled { border-color: #f2b84b; }
+  button:disabled { cursor: default; opacity: .4; }
+  button[aria-pressed="true"] { border-color: #f2b84b; color: #f2b84b; }   /* gold marks what is in use */
+  #where { font-size: 13px; opacity: .7; min-width: 6.5rem; text-align: center; }
+  #read { margin-left: auto; }
+  nav .icon { padding: .45rem .6rem; }
+
+  /* The settings panel floats above the buttons. */
+  #panel { position: fixed; right: 8px; bottom: 62px; width: 290px; padding: .9rem 1rem; z-index: 10;
+           background: #1f2747; border: 1px solid #323d6b; border-radius: 1rem;
+           box-shadow: 0 10px 28px rgba(0,0,0,.5); font-size: 14px; }
+  #panel[hidden] { display: none; }
+  #panel .row { display: flex; align-items: center; gap: .5rem; margin: .45rem 0; }
+  #panel .row > span:first-child { width: 5.5rem; opacity: .85; }
+  #panel .row output { min-width: 3rem; text-align: center; font-variant-numeric: tabular-nums; }
+  #panel button { padding: .3rem .6rem; }
+  #panel input[type=range] { flex: 1; accent-color: #f2b84b; }
+  .swatch { width: 2rem; height: 2rem; padding: 0; border-radius: 50%; border: 2px solid #555; }
+  .swatch[aria-pressed="true"] { border: 3px solid #f2b84b; }
+  .swatch[data-paper=yellow] { background: #fbefb8; }
+  .swatch[data-paper=white] { background: #ffffff; }
+  .swatch[data-paper=black] { background: #101216; }
+</style>
+<div id="stage"><div id="page" class="sheet" aria-live="polite"></div><div id="shade"></div>
+  <button id="edgePrev" class="edge" aria-label="Previous page"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+  <button id="edgeNext" class="edge" aria-label="Next page"><svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></div>
+<nav>
+  <button id="prev"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg> Back</button>
+  <span id="where"></span>
+  <button id="next">Next <svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+  <button id="read"><svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg> Read to me</button>
+  <button id="stop"><svg class="i" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></svg> Stop</button>
+  <button id="settings" class="icon" title="Reading settings" aria-label="Reading settings" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg></button>
+  <button id="full" class="icon" title="Fullscreen" aria-label="Fullscreen"><svg class="i" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+</nav>
+<div id="panel" hidden role="dialog" aria-label="Reading settings">
+  <div class="row"><span>Voice speed</span><input id="speed" type="range" min="0.6" max="1.4" step="0.1"><output id="speedOut"></output></div>
+  <div class="row"><span>Text size</span>
+    <button id="textDown" aria-label="Smaller text">A−</button><output id="textOut"></output><button id="textUp" aria-label="Larger text">A+</button></div>
+  <div class="row"><span>Zoom</span>
+    <button id="zoomOut" aria-label="Zoom out"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M8 11h6"/></svg></button><output id="zoomOutput"></output>
+    <button id="zoomIn" aria-label="Zoom in"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg></button></div>
+  <div class="row"><span>Reading</span>
+    <button data-layout="pages">Flip pages</button><button data-layout="scroll">Scroll</button></div>
+  <div class="row"><span>Page colour</span>
+    <button class="swatch" data-paper="yellow" title="Yellow" aria-label="Yellow page"></button>
+    <button class="swatch" data-paper="white" title="White" aria-label="White page"></button>
+    <button class="swatch" data-paper="black" title="Black" aria-label="Black page"></button></div>
+</div>
+<script>
+const book = __BOOK__;
+const MOON = '<svg class="i" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+const last = book.pages.length;  // page 0 is the cover
+// Shorthand for finding an element.
+const get = id => document.getElementById(id);
+const page = get("page"), stage = get("stage"), shade = get("shade");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;  // some readers turn animation off
+const TURN = {duration: 700, easing: "cubic-bezier(.45, .05, .35, 1)"};
+let current = 0, reading = false, run = 0, line = null, told = false;
+
+// ---- Reader settings, remembered in this browser -------------------------------------------
+
+const PAPERS = {
+  yellow: {paper: "#fbefb8", edge: "#e2cf86", ink: "#3b3320", mark: "#ffcf5c"},
+  white:  {paper: "#ffffff", edge: "#dcdcdc", ink: "#1f2430", mark: "#ffe08a"},
+  black:  {paper: "#101216", edge: "#000000", ink: "#ece8df", mark: "#6a5500"},
+};
+const LIMITS = {speed: [0.6, 1.4], text: [0.8, 2], textFull: [0.8, 2], zoom: [0.7, 2]};
+const STEP = {speed: 0.1, text: 0.1, textFull: 0.1, zoom: 0.1};
+const KEY = "bedtime-reading-settings";
+
+// Keep a saved number inside its limits, in case the saved value is missing or wrong.
+const clamp = (name, value) => {
+  const [low, high] = LIMITS[name];
+  return Math.round(Math.min(high, Math.max(low, Number(value) || 1)) * 10) / 10;
+};
+
+let prefs = {speed: 0.9, text: 1, textFull: 1.4, zoom: 1, layout: "pages", paper: "yellow"};
+try {
+  const stored = JSON.parse(localStorage.getItem(KEY) || "{}");
+  for (const name of Object.keys(LIMITS)) if (name in stored) prefs[name] = clamp(name, stored[name]);
+  if (stored.layout in {pages: 1, scroll: 1}) prefs.layout = stored.layout;
+  if (stored.paper in PAPERS) prefs.paper = stored.paper;
+} catch (error) { /* no saved settings, or storage is blocked: use the defaults */ }
+
+// Fullscreen keeps its own text size (standard 140%), so the normal view stays as it was.
+const textKey = () => document.body.classList.contains("full") ? "textFull" : "text";
+
+// Show the settings on the page and keep them for next time.
+function applyPrefs() {
+  const root = document.documentElement.style, paper = PAPERS[prefs.paper];
+  root.setProperty("--zoom", prefs.zoom);
+  root.setProperty("--text", prefs[textKey()]);
+  for (const name of ["paper", "edge", "ink", "mark"]) root.setProperty("--" + name, paper[name]);
+  get("speed").value = prefs.speed;
+  get("speedOut").textContent = prefs.speed.toFixed(1) + "×";
+  get("textOut").textContent = Math.round(prefs[textKey()] * 100) + "%";
+  get("zoomOutput").textContent = Math.round(prefs.zoom * 100) + "%";
+  get("textDown").disabled = prefs[textKey()] <= LIMITS.text[0];
+  get("textUp").disabled = prefs[textKey()] >= LIMITS.text[1];
+  get("zoomOut").disabled = prefs.zoom <= LIMITS.zoom[0];
+  get("zoomIn").disabled = prefs.zoom >= LIMITS.zoom[1];
+  document.querySelectorAll("[data-layout]").forEach(b => b.setAttribute("aria-pressed", b.dataset.layout === prefs.layout));
+  document.querySelectorAll("[data-paper]").forEach(b => b.setAttribute("aria-pressed", b.dataset.paper === prefs.paper));
+  try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (error) { /* storage blocked */ }
+}
+
+// Change one number setting by a step, up or down.
+function nudge(name, direction) {
+  prefs[name] = clamp(name, prefs[name] + direction * STEP[name]);
+  applyPrefs();
+}
+
+// ---- Drawing the book ----------------------------------------------------------------------
+
+// Streamlit rebuilds the book after a tab change, so the browser keeps the place.
+const place = "page:" + book.title + ":" + JSON.stringify(book.pages).length;
+const saved = Number(sessionStorage.getItem(place));
+if (saved > 0 && saved < last) current = saved;  // a finished book reopens at the cover
+
+// The story is model output, so it is only ever added as text, never as HTML.
+function add(parent, tag, text, name) {
+  const node = parent.appendChild(document.createElement(tag));
+  if (text) node.textContent = text;
+  if (name) node.className = name;
+  return node;
+}
+
+const scrolling = () => prefs.layout === "scroll";
+
+// Remove the leftovers of a page turn, stopping it if it is still moving.
+function clearTurn() {
+  for (const animation of document.getAnimations()) animation.cancel();
+  stage.querySelectorAll(".ghost").forEach(ghost => ghost.remove());
+  page.style.zIndex = "";
+}
+
+// Turn the page like a real one, hinged at the spine. Going forward, the old page lifts away
+// to reveal the new one; going back, the earlier page swings down over the current one.
+function turn(old, direction, top) {
+  old.removeAttribute("id");
+  old.removeAttribute("aria-live");
+  old.className = "sheet ghost";
+  old.querySelector(".speaking")?.classList.remove("speaking");
+  stage.append(old);
+  old.scrollTop = top;
+  const up = [{transform: "rotateY(0deg)", filter: "brightness(1)"},
+              {transform: "rotateY(-92deg)", filter: "brightness(.7)"}];
+  const forward = direction === "forward";
+  old.style.zIndex = forward ? 2 : 0;
+  shade.style.zIndex = forward ? 1 : 2;
+  page.style.zIndex = forward ? "" : 3;
+  (forward ? old : page).animate(forward ? up : [...up].reverse(), TURN);
+  const done = shade.animate(forward ? [{opacity: .7}, {opacity: 0}] : [{opacity: 0}, {opacity: .7}], TURN);
+  done.finished.then(clearTurn, () => {});  // a cancelled turn has already been cleaned up
+}
+
+// Add paragraphs to the page, each sentence in its own span so it can be highlighted.
+function addParagraphs(paragraphs) {
+  for (const sentences of paragraphs) {
+    const paragraph = add(page, "p");
+    for (const sentence of sentences) {
+      add(paragraph, "span", sentence);
+      paragraph.append(" ");
+    }
+  }
+}
+
+// Show the current page (or, when scrolling, the whole story), turning from the old page if flipping.
+function draw(direction) {
+  clearTurn();
+  const flipping = direction && !calm && !scrolling();
+  const old = flipping ? page.cloneNode(true) : null;
+  const top = page.scrollTop;
+  page.replaceChildren();
+  page.classList.toggle("scroll", scrolling());
+  if (scrolling()) {
+    add(page, "h1", book.title, "scrolltitle");
+    add(page, "div", `About ${book.minutes} min to read aloud`, "hint");
+    addParagraphs(book.pages.flat());
+    add(page, "div", "The End", "end");
+    get("where").textContent = "Scroll to read";
+  } else {
+    if (current === 0) {
+      const cover = add(page, "div", "", "cover");
+      add(cover, "div", "", "moon").innerHTML = MOON;  // a fixed icon, never story text
+      add(cover, "h1", book.title);
+      add(cover, "div", `About ${book.minutes} min to read aloud`, "hint");
+      add(cover, "div", "Press Next to begin", "hint");
+    } else {
+      add(page, "div", book.title, "head");
+      addParagraphs(book.pages[current - 1]);
+      if (current === last) add(page, "div", "The End", "end");
+    }
+    get("where").textContent = current === 0 ? "Cover" : `Page ${current} of ${last}`;
+  }
+  sessionStorage.setItem(place, current);
+  page.scrollTop = 0;
+  if (old) turn(old, direction, top);
+  get("prev").disabled = scrolling() || current === 0;
+  get("next").disabled = scrolling() || current === last;
+  get("edgePrev").disabled = get("prev").disabled;
+  get("edgeNext").disabled = get("next").disabled;
+  document.body.classList.toggle("scrolling", scrolling());
+}
+
+// ---- Ending, turning, reading --------------------------------------------------------------
+
+// Tell the page the story has ended, once, so it can ask for a rating.
+function announceEnd() {
+  if (told) return;
+  told = true;
+  parent.postMessage({type: "book-finished", id: book.id}, "*");
+}
+
+// True when the reader is at the end: on the last page, or scrolled to the bottom.
+const atEnd = () => scrolling() ? page.scrollTop + page.clientHeight >= page.scrollHeight - 8 : current === last;
+
+// Turn to a page, if it exists.
+function go(number) {
+  if (scrolling() || number < 0 || number > last || number === current) return;
+  const direction = number > current ? "forward" : "back";
+  current = number;
+  draw(direction);
+  // Reaching the last page ends the story, unless the voice is still reading it out.
+  if (current === last && !reading) setTimeout(announceEnd, 900);  // after the page has turned
+  if (reading) readPage();  // carry on from the page now showing
+}
+
+// Silence the voice and clear the highlight.
+function silence() {
+  reading = false;
+  run++;  // ignores callbacks from sentences already queued
+  window.speechSynthesis?.cancel();
+  page.querySelector(".speaking")?.classList.remove("speaking");
+}
+
+// Stop reading. Stopping at the end of the story counts as finishing it.
+function stopReading() {
+  silence();
+  if (atEnd()) announceEnd();
+}
+
+// Keep the sentence being read on screen.
+function keepInView(span) {
+  const top = span.offsetTop, bottom = top + span.offsetHeight;
+  if (top < page.scrollTop || bottom > page.scrollTop + page.clientHeight - 20) {
+    page.scrollTo({top: Math.max(0, top - page.clientHeight / 3), behavior: "smooth"});
+  }
+}
+
+// One sentence at a time, so it can be highlighted and long text isn't cut off.
+function readPage() {
+  const mine = ++run;
+  speechSynthesis.cancel();
+  const spans = [...page.querySelectorAll("p span")];
+  const texts = !scrolling() && current === 0 ? [book.title] : spans.map(s => s.textContent);
+  // Speak sentence i; after the last one, turn the page (or finish, when scrolling).
+  const say = i => {
+    if (mine !== run) return;
+    spans[i - 1]?.classList.remove("speaking");
+    if (i === texts.length) {
+      if (!scrolling() && current < last) go(current + 1);
+      else { reading = false; announceEnd(); }
+      return;
+    }
+    if (spans[i]) {
+      spans[i].classList.add("speaking");
+      keepInView(spans[i]);
+    }
+    line = new SpeechSynthesisUtterance(texts[i]);  // kept so the browser can't discard it
+    line.rate = prefs.speed;  // read when each sentence starts, so a change applies to the next one
+    line.onend = () => say(i + 1);
+    speechSynthesis.speak(line);
+  };
+  say(0);
+}
+
+// ---- Fullscreen ----------------------------------------------------------------------------
+
+// The page that holds this book. Fullscreen is asked for on the book's frame, so it fills the screen.
+const outer = (() => { try { return parent.document; } catch (error) { return null; } })();
+const inFullscreen = () => !!(outer?.fullscreenElement || document.fullscreenElement);
+
+function toggleFullscreen() {
+  if (inFullscreen()) {
+    (outer?.fullscreenElement ? outer : document).exitFullscreen();
+    return;
+  }
+  const target = outer && window.frameElement ? window.frameElement : document.documentElement;
+  target.requestFullscreen?.().catch(() => document.documentElement.requestFullscreen?.());
+}
+
+// Update the button and the layout when fullscreen starts or ends (including with the Esc key).
+function syncFullscreen() {
+  const on = inFullscreen();
+  document.body.classList.toggle("full", on);
+  applyPrefs();
+  get("full").title = get("full").ariaLabel = on ? "Exit fullscreen" : "Fullscreen";
+  get("full").innerHTML = on
+    ? '<svg class="i" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg>'
+    : '<svg class="i" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+}
+
+// ---- Wiring --------------------------------------------------------------------------------
+
+get("prev").onclick = get("edgePrev").onclick = () => go(current - 1);
+get("next").onclick = get("edgeNext").onclick = () => go(current + 1);
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") go(current + 1);
+  if (e.key === "ArrowLeft") go(current - 1);
+  if (e.key === "Escape") closePanel();
+});
+let touch = null;
+page.addEventListener("touchstart", e => touch = e.changedTouches[0].clientX, {passive: true});
+page.addEventListener("touchend", e => {
+  const moved = e.changedTouches[0].clientX - touch;
+  if (Math.abs(moved) > 50) go(current + (moved < 0 ? 1 : -1));
+});
+// When scrolling, reaching the bottom ends the story.
+page.addEventListener("scroll", () => { if (scrolling() && !reading && atEnd()) announceEnd(); });
+
+// The settings panel.
+const panel = get("panel");
+function closePanel() { panel.hidden = true; get("settings").setAttribute("aria-expanded", "false"); }
+get("settings").onclick = e => {
+  e.stopPropagation();
+  panel.hidden = !panel.hidden;
+  get("settings").setAttribute("aria-expanded", String(!panel.hidden));
+};
+panel.addEventListener("click", e => e.stopPropagation());
+document.addEventListener("click", closePanel);
+
+get("speed").oninput = e => { prefs.speed = clamp("speed", e.target.value); applyPrefs(); };
+get("textDown").onclick = () => nudge(textKey(), -1);
+get("textUp").onclick = () => nudge(textKey(), 1);
+get("zoomOut").onclick = () => nudge("zoom", -1);
+get("zoomIn").onclick = () => nudge("zoom", 1);
+document.querySelectorAll("[data-paper]").forEach(b => b.onclick = () => { prefs.paper = b.dataset.paper; applyPrefs(); });
+document.querySelectorAll("[data-layout]").forEach(b => b.onclick = () => {
+  if (prefs.layout === b.dataset.layout) return;
+  silence();  // the reading position would no longer match the page
+  prefs.layout = b.dataset.layout;
+  applyPrefs();
+  draw();
+});
+
+get("full").onclick = toggleFullscreen;
+outer?.addEventListener("fullscreenchange", syncFullscreen);
+document.addEventListener("fullscreenchange", syncFullscreen);
+
+if ("speechSynthesis" in window) {
+  speechSynthesis.cancel();  // a new or changed story silences the old one
+  get("read").onclick = () => { reading = true; readPage(); };
+  get("stop").onclick = stopReading;
+  window.addEventListener("pagehide", stopReading);
+} else {
+  get("read").disabled = get("stop").disabled = true;
+  get("read").textContent = "This browser can't read aloud";
+  get("speed").disabled = true;
+}
+applyPrefs();
+draw();
+</script>

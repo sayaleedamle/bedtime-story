@@ -74,12 +74,16 @@ def _append(path, entry: dict) -> None:
         log.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
-def save_feedback(story: Story, liked: bool | None) -> None:
-    """Record a like (True), a dislike (False) or a rating taken back (None)."""
+def save_feedback(story: Story, liked: bool | None, reasons: list | tuple = ()) -> None:
+    """Record a like (True), a dislike (False) or a rating taken back (None).
+
+    reasons say what was wrong with a disliked story, such as "Too long".
+    """
     _append(_feedback_path(), {
         "saved": datetime.now().isoformat(timespec="seconds"),
         "title": story.text.strip().partition("\n")[0].strip("#* "),
         "rating": {True: "like", False: "dislike", None: None}[liked],
+        "reasons": list(reasons) if liked is False else [],
         "story_id": story_id(story.text),
         "idea": story.request,
         "age": story.age,
@@ -90,6 +94,12 @@ def save_feedback(story: Story, liked: bool | None) -> None:
 def _ratings() -> dict:
     """story_id -> latest rating. Later entries replace earlier ones."""
     return {e["story_id"]: e["rating"] for e in _read(_feedback_path())}
+
+
+def reasons(story: Story) -> list:
+    """Why this story was disliked, as last recorded."""
+    latest = {e["story_id"]: e.get("reasons", []) for e in _read(_feedback_path())}
+    return latest.get(story_id(story.text), [])
 
 
 def rating(story: Story) -> bool | None:

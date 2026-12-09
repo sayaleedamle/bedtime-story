@@ -1,4 +1,4 @@
-"""The "Your story" tab: write or reuse a story, show it as a book, export, ask about and change it."""
+"""The "Your story" tab: write or reuse a story, show it as a book with questions and changes beside it, export."""
 
 import time
 
@@ -6,31 +6,40 @@ import streamlit as st
 
 from bedtime import Declined, adjust_story, create_story, get_client, memory
 
-from . import STORY_TAB, book, questions, rating, reading_timer
+from . import STORY_TAB, book, finish_popup, questions, rating, reading_timer
 from .export import FORMATS, file_name
 
 
 def run(waiting: str, label: str, action, *args) -> None:
-    """Run a backend call with a spinner, and record the round for the revisions tab."""
+    """Run a backend call showing its steps, and record the round for the revisions tab."""
+    steps = st.empty()  # the progress box is removed when the work is finished
     try:
-        with st.spinner(waiting):
+        with steps.container(), st.status(waiting, expanded=True) as status:
+            def step(message: str) -> None:
+                """Show what the system is doing now."""
+                status.update(label=message)
+                st.write(message)
+
             started = time.monotonic()
-            story = action(get_client(), *args)
+            story = action(get_client(), *args, progress=step)
+        steps.empty()
         st.session_state.story = story
         source = "change" if action is adjust_story else "new"
         st.session_state.origin = (source, round(time.monotonic() - started, 1))
         st.session_state.rounds.append((label, story, None))
     except Declined as declined:
+        steps.empty()
         st.session_state.notice = str(declined)
         st.session_state.rounds.append((label, None, str(declined)))
     except Exception as exc:  # details go to the terminal, not the page
+        steps.empty()
         print(f"{type(exc).__name__}: {exc}")
         st.session_state.notice = "Something went wrong. Please try again."
 
 
-def write_new(client, idea: str, age: int, category: str | None):
+def write_new(client, idea: str, age: int, category: str | None, progress=None):
     """Write a story and save it to memory."""
-    story = create_story(client, idea, age, category)
+    story = create_story(client, idea, age, category, progress)
     memory.save(story)
     return story
 
@@ -92,7 +101,7 @@ def change_form() -> None:
 
 def export_menu(text: str) -> None:
     """One button that drops down the file formats."""
-    with st.popover("⬇ Export story"):
+    with st.popover("Export story", icon=":material/download:"):
         for label, (build, extension, mime) in FORMATS.items():
             # on_click="ignore" saves the file without reloading the page.
             st.download_button(label, build(text), file_name(text, extension), mime,
@@ -100,7 +109,7 @@ def export_menu(text: str) -> None:
 
 
 def story_card(on_screen: bool) -> None:
-    """Show any message, then the story with its timer, rating, export menu and questions."""
+    """Show any message, then the story with its timer, rating, popup and export menu."""
     if "notice" in st.session_state:
         st.warning(st.session_state.notice)
     if "story" in st.session_state:
@@ -108,9 +117,12 @@ def story_card(on_screen: bool) -> None:
             reading_timer.show()
         text = st.session_state.story.text
         st.iframe(book.book_html(text), height=book.HEIGHT)
-        rating.render(st.session_state.story)
-        export_menu(text)
-        questions.render(st.session_state.story)
+        rate_side, export_side = st.columns([3, 2], vertical_alignment="bottom")
+        with rate_side:
+            rating.render(st.session_state.story)
+        with export_side:
+            export_menu(text)
+        finish_popup.watch(st.session_state.story)
 
 
 def render(on_screen: bool) -> None:
@@ -118,10 +130,19 @@ def render(on_screen: bool) -> None:
     if not (on_screen and "story" in st.session_state):
         reading_timer.stop()
     pending_story()
-    story_area = st.container()
-    change_form()
-    # Filled last, so it shows the latest story above the change box.
-    with story_area:
+    if "story" not in st.session_state:
+        if "notice" in st.session_state:
+            st.warning(st.session_state.notice)
+        if not any(key in st.session_state for key in ("match", "notice")):
+            st.info("No story yet. Pick one on the “Choose a story” tab.")
+        return
+    # The book on the left; questions and changes beside it, so nothing needs scrolling to.
+    book_side, panel_side = st.columns([3, 2], gap="large")
+    with panel_side:
+        questions_area = st.container()
+        change_form()
+    # Filled last, so they show the latest story even when a change was just made.
+    with book_side:
         story_card(on_screen)
-    if not any(key in st.session_state for key in ("story", "match", "notice")):
-        st.info("No story yet. Pick one on the “Choose a story” tab.")
+    with questions_area:
+        questions.render(st.session_state.story)
