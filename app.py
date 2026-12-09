@@ -6,6 +6,7 @@ Run `streamlit run app.py`
 import streamlit as st
 
 from bedtime import Declined, adjust_story, create_story, get_client
+from voice import player_html
 
 
 def run(waiting: str, action, *args) -> None:
@@ -50,6 +51,7 @@ def story_card() -> None:
         with st.container(border=True):
             st.subheader(title.strip("#* "))
             st.markdown(body)
+        st.iframe(player_html(st.session_state.story.text), height=48)
 
 
 st.set_page_config(page_title="Bedtime Stories", page_icon="🌙")
