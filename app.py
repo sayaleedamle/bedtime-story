@@ -5,16 +5,20 @@ Run `streamlit run app.py`
 
 import streamlit as st
 
-from ui import revisions_tab, story_tab
+from ui import CHOOSE_TAB, JUDGE_TAB, STORY_TAB, choose_tab, revisions_tab, story_tab
 
 st.set_page_config(page_title="Bedtime Stories", page_icon="🌙")
 st.title("🌙 Bedtime Stories")
+st.caption("Choose a story or dream one up, then listen, change it or save it.")
 st.session_state.pop("notice", None)  # messages last for one run only
-st.session_state.setdefault("rounds", [])  # shared by both tabs
+st.session_state.setdefault("rounds", [])  # shared by the tabs
 
-stories, judging = st.tabs(["Story", "Judge revisions"])
-with stories:
-    story_tab.render()
+# A key and on_change let a button switch tabs by setting st.session_state.tab.
+choosing, reading, judging = st.tabs([CHOOSE_TAB, STORY_TAB, JUDGE_TAB], key="tab", on_change="rerun")
+with choosing:
+    choose_tab.render()
+with reading:
+    story_tab.render(on_screen=reading.open)
 # Drawn after the story tab, so it includes the round that just ran.
 with judging:
     revisions_tab.render(st.session_state.rounds)

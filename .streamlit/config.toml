@@ -4,3 +4,12 @@ address = "localhost"
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+# A calm night-time look.
+base = "dark"
+primaryColor = "#f2b84b"
+backgroundColor = "#141a33"
+secondaryBackgroundColor = "#1f2747"
+textColor = "#f4f1ea"
+baseRadius = "large"

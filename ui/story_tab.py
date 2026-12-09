@@ -1,9 +1,12 @@
-"""The "Story" tab: ask for a story, reuse a saved one, read it aloud, download and change it."""
+"""The "Your story" tab: write or reuse a story, read it aloud, download and change it."""
+
+import time
 
 import streamlit as st
 
 from bedtime import Declined, adjust_story, create_story, get_client, memory
 
+from . import STORY_TAB, reading_timer
 from .export import FORMATS, file_name
 from .voice import player_html
 
@@ -12,8 +15,11 @@ def run(waiting: str, label: str, action, *args) -> None:
     """Run a backend call with a spinner, and record the round for the revisions tab."""
     try:
         with st.spinner(waiting):
+            started = time.monotonic()
             story = action(get_client(), *args)
         st.session_state.story = story
+        source = "change" if action is adjust_story else "new"
+        st.session_state.origin = (source, round(time.monotonic() - started, 1))
         st.session_state.rounds.append((label, story, None))
     except Declined as declined:
         st.session_state.notice = str(declined)
@@ -23,48 +29,48 @@ def run(waiting: str, label: str, action, *args) -> None:
         st.session_state.notice = "Something went wrong. Please try again."
 
 
-def write_new(client, idea: str, age: int):
-    story = create_story(client, idea, age)
+def write_new(client, idea: str, age: int, category: str | None):
+    story = create_story(client, idea, age, category)
     memory.save(story)
     return story
 
 
-def new_story_form() -> None:
-    with st.form("new"):
-        age = st.slider("Child's age", 5, 10, 7)
-        idea = st.text_input("What kind of story do you want to hear?", max_chars=500,
-                             placeholder="A rabbit who finds a lost kite")
-        if st.form_submit_button("Tell me a story", type="primary"):
-            if not idea.strip():
-                st.session_state.notice = "Type a story idea first."
-                return
-            for key in ("story", "match"):
-                st.session_state.pop(key, None)
-            found = memory.find_similar(idea.strip(), age)
-            if found:
-                st.session_state.match = (idea.strip(), age, *found)
-            else:
-                run("Writing your story...", f"New story: {idea.strip()}", write_new, idea.strip(), age)
+def request_story(idea: str, age: int, category: str | None = None) -> None:
+    """Button callback: note what was asked for and switch to the story tab.
+
+    A familiar idea offers the saved story; otherwise the story tab writes a new one.
+    """
+    for key in ("story", "match", "job"):
+        st.session_state.pop(key, None)
+    found = memory.find_similar(idea, age)
+    if found:
+        st.session_state.match = (idea, age, category, *found)
+    else:
+        st.session_state.job = (idea, age, category)
+    st.session_state.tab = STORY_TAB
 
 
 def _reuse() -> None:
-    idea, _, story, _ = st.session_state.pop("match")
+    idea, _, _, story, _ = st.session_state.pop("match")
     st.session_state.story = story
+    st.session_state.origin = ("memory", None)
     st.session_state.rounds.append((f"From memory: {idea}", story, None))
 
 
 def _decline_match() -> None:
-    idea, age, _, _ = st.session_state.pop("match")
-    st.session_state.write = (idea, age)
+    idea, age, category, _, _ = st.session_state.pop("match")
+    st.session_state.job = (idea, age, category)
 
 
-def memory_choice() -> None:
-    """Offer a similar saved story, or write a new one."""
-    if "write" in st.session_state:
-        idea, age = st.session_state.pop("write")
-        run("Writing your story...", f"New story: {idea}", write_new, idea, age)
+def pending_story() -> None:
+    """Write the requested story, or offer a similar saved one."""
+    if "job" in st.session_state:
+        idea, age, category = st.session_state.job
+        run("Writing your story...", f"New story: {idea}", write_new, idea, age, category)
+        # Removed only when finished, so changing tabs midway doesn't lose the request.
+        st.session_state.pop("job", None)
     if "match" in st.session_state:
-        saved_idea = st.session_state.match[3].replace("\n", " ")
+        saved_idea = st.session_state.match[4].replace("\n", " ")
         st.info(f"I've told a similar story before: “{saved_idea}”")
         first, second = st.columns(2)
         first.button("Read that one", on_click=_reuse, use_container_width=True)
@@ -88,11 +94,13 @@ def download_buttons(text: str) -> None:
                                on_click="ignore", use_container_width=True)
 
 
-def story_card() -> None:
+def story_card(on_screen: bool) -> None:
     if "notice" in st.session_state:
         st.warning(st.session_state.notice)
     if "story" in st.session_state:
         title, _, body = st.session_state.story.text.strip().partition("\n")
+        if on_screen:
+            reading_timer.show()
         with st.container(border=True):
             st.subheader(title.strip("#* "))
             st.markdown(body)
@@ -101,11 +109,15 @@ def story_card() -> None:
         download_buttons(text)
 
 
-def render() -> None:
-    new_story_form()
-    memory_choice()
+def render(on_screen: bool) -> None:
+    """on_screen says whether this tab is the one being looked at."""
+    if not (on_screen and "story" in st.session_state):
+        reading_timer.stop()
+    pending_story()
     story_area = st.container()
     change_form()
     # Filled last, so it shows the latest story above the change box.
     with story_area:
-        story_card()
+        story_card(on_screen)
+    if not any(key in st.session_state for key in ("story", "match", "notice")):
+        st.info("No story yet. Pick one on the “Choose a story” tab.")

@@ -84,10 +84,14 @@ def _improve(client, category: str, request: str, age: int, draft: str, check_le
     return Story(text, category, age, request, result, revisions, drafts, kept)
 
 
-def create_story(client: anthropic.Anthropic, idea: str, age: int) -> Story:
-    """Write a new judged story for the idea. Raises Declined if no safe story came out."""
+def create_story(client: anthropic.Anthropic, idea: str, age: int, category: str | None = None) -> Story:
+    """Write a new judged story for the idea. Raises Declined if no safe story came out.
+
+    Pass a category when the user already picked one; otherwise the router chooses.
+    """
     age_band(age)  # reject a bad age before spending any API calls
-    category = classify(client, idea)
+    if category not in CATEGORIES:
+        category = classify(client, idea)
     draft = _write(client, build_request(category, idea, age))
     story = _improve(client, category, idea, age, draft)
     if not story.result["safe"]:

@@ -1,0 +1,61 @@
+"""A clock on the story page that records how long each story stays open."""
+
+import hashlib
+import time
+import uuid
+from datetime import datetime
+
+import streamlit as st
+
+from bedtime import analytics
+
+# Most time one tick may add, so a sleeping computer isn't counted as reading.
+MAX_GAP = 5.0
+
+
+def stop() -> None:
+    """End the current visit; showing a story again starts a new one."""
+    st.session_state.pop("visit", None)
+
+
+def _start(story, story_id: str) -> dict:
+    source, write_seconds = st.session_state.get("origin", ("new", None))
+    return {
+        "row": {
+            "visit_id": uuid.uuid4().hex,
+            "session_id": st.session_state.setdefault("session_id", uuid.uuid4().hex),
+            "story_id": story_id,
+            "started_at": datetime.now().isoformat(timespec="seconds"),
+            "seconds": 0.0,
+            "source": source,
+            "write_seconds": write_seconds,
+            "title": story.text.strip().partition("\n")[0].strip("#* "),
+            "idea": story.request,
+            "age": story.age,
+            "category": story.category,
+            "words": len(story.text.split()),
+        },
+        "last_tick": time.monotonic(),
+    }
+
+
+@st.fragment(run_every="1s")  # reruns only this clock, not the whole page
+def show() -> None:
+    story = st.session_state.get("story")
+    if story is None:
+        return
+    story_id = hashlib.sha256(story.text.encode()).hexdigest()[:16]
+    visit = st.session_state.get("visit")
+    if visit is None or visit["row"]["story_id"] != story_id:
+        visit = st.session_state.visit = _start(story, story_id)
+
+    now = time.monotonic()
+    visit["row"]["seconds"] = round(visit["row"]["seconds"] + min(now - visit["last_tick"], MAX_GAP), 1)
+    visit["last_tick"] = now
+
+    minutes, seconds = divmod(int(visit["row"]["seconds"]), 60)
+    st.caption(f"⏱ {minutes}:{seconds:02d} on this story")
+    try:
+        analytics.save_visit(visit["row"])
+    except Exception as exc:  # a logging fault must not spoil the story
+        print(f"Reading time not saved: {type(exc).__name__}: {exc}")

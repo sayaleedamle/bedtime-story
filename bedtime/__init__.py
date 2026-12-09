@@ -1,6 +1,6 @@
 """Backend for the bedtime story system. The front ends only need what is exported here."""
 
-from . import memory
+from . import analytics, memory
 from .config import age_band
 from .llm import get_client
 from .pipeline import Declined, Story, adjust_story, create_story
