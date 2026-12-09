@@ -1,4 +1,4 @@
-"""The "Your story" tab: write or reuse a story, read it aloud, download and change it."""
+"""The "Your story" tab: write or reuse a story, show it as a book, export and change it."""
 
 import time
 
@@ -6,9 +6,8 @@ import streamlit as st
 
 from bedtime import Declined, adjust_story, create_story, get_client, memory
 
-from . import STORY_TAB, reading_timer
+from . import STORY_TAB, book, reading_timer
 from .export import FORMATS, file_name
-from .voice import player_html
 
 
 def run(waiting: str, label: str, action, *args) -> None:
@@ -87,10 +86,12 @@ def change_form() -> None:
                 adjust_story, st.session_state.story, change.strip())
 
 
-def download_buttons(text: str) -> None:
-    for column, (label, (build, extension, mime)) in zip(st.columns(len(FORMATS)), FORMATS.items()):
-        # on_click="ignore" saves the file without reloading the page.
-        column.download_button(f"⬇ {label}", build(text), file_name(text, extension), mime,
+def export_menu(text: str) -> None:
+    """One button that drops down the file formats."""
+    with st.popover("⬇ Export story"):
+        for label, (build, extension, mime) in FORMATS.items():
+            # on_click="ignore" saves the file without reloading the page.
+            st.download_button(label, build(text), file_name(text, extension), mime,
                                on_click="ignore", use_container_width=True)
 
 
@@ -98,15 +99,11 @@ def story_card(on_screen: bool) -> None:
     if "notice" in st.session_state:
         st.warning(st.session_state.notice)
     if "story" in st.session_state:
-        title, _, body = st.session_state.story.text.strip().partition("\n")
         if on_screen:
             reading_timer.show()
-        with st.container(border=True):
-            st.subheader(title.strip("#* "))
-            st.markdown(body)
         text = st.session_state.story.text
-        st.iframe(player_html(text), height=48)
-        download_buttons(text)
+        st.iframe(book.book_html(text), height=book.HEIGHT)
+        export_menu(text)
 
 
 def render(on_screen: bool) -> None:
