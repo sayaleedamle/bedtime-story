@@ -21,6 +21,7 @@ def _parts(story: str) -> tuple:
 
 
 def as_docx(story: str) -> bytes:
+    """The story as a Word file."""
     title, paragraphs = _parts(story)
     doc = Document()
     style = doc.styles["Normal"]
@@ -35,6 +36,7 @@ def as_docx(story: str) -> bytes:
 
 
 def as_pdf(story: str) -> bytes:
+    """The story as a PDF file."""
     title, paragraphs = _parts(story)
     pdf = FPDF()
     # The built-in fonts cover curly quotes and dashes with this encoding.
@@ -43,6 +45,7 @@ def as_pdf(story: str) -> bytes:
     pdf.add_page()
 
     def write(text: str, size: int, style: str = "", align: str = "L", gap: float = 4):
+        """Add one block of text to the PDF, followed by a gap."""
         # Characters the font lacks, such as emoji, are dropped.
         text = text.encode("cp1252", "ignore").decode("cp1252")
         pdf.set_font("Times", style, size)

@@ -1,8 +1,9 @@
-"""The story flow: route, write, judge, revise, and apply the user's changes.
+"""The story flow: route, write, judge, revise, apply changes and answer questions.
 
-Both front ends call create_story and adjust_story, so the safety rules live in one place.
+The front ends call in here, so the safety rules live in one place.
 """
 
+import json
 import re
 from dataclasses import dataclass, field
 
@@ -11,8 +12,8 @@ import anthropic
 from .config import MAX_REVISIONS, age_band
 from .judge import judge
 from .llm import text_of
-from .prompts import (CATEGORIES, build_request, change_request, classify_request,
-                      revise_request, screen_request)
+from .prompts import (CATEGORIES, answer_request, build_request, change_request,
+                      classify_request, revise_request, screen_request)
 
 
 class Declined(Exception):
@@ -113,3 +114,13 @@ def adjust_story(client: anthropic.Anthropic, story: Story, change: str) -> Stor
     if not changed.result["safe"]:
         raise Declined("That change would make the story unsuitable for bedtime, so I kept the current one.")
     return changed
+
+
+def ask_about_story(client: anthropic.Anthropic, story: Story, question: str, history: list) -> str:
+    """A short answer about the story. Raises Declined for questions that don't belong at bedtime."""
+    req = answer_request(story.text, story.age, question, history)
+    reply = json.loads(text_of(client.messages.create(**req)))
+    if not reply["suitable"] or not reply["answer"].strip():
+        # A fixed line, so nothing the model wrote about an unsuitable question is shown.
+        raise Declined("I can only chat about this story. Ask me something about it, or ask a grown-up!")
+    return reply["answer"].strip()

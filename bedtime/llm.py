@@ -9,6 +9,7 @@ from .config import ROOT
 
 
 def get_client() -> anthropic.Anthropic:
+    """Create the API client, taking the key from the environment or .env."""
     # Reads the key from the environment or .env. Never hardcode it.
     load_dotenv(ROOT / ".env")
     api_key = os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_KEY")

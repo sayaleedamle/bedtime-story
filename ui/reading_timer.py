@@ -19,6 +19,7 @@ def stop() -> None:
 
 
 def _start(story, story_id: str) -> dict:
+    """A new visit: the row to be saved and the time of the last tick."""
     source, write_seconds = st.session_state.get("origin", ("new", None))
     return {
         "row": {
@@ -41,6 +42,7 @@ def _start(story, story_id: str) -> dict:
 
 @st.fragment(run_every="1s")  # reruns only this clock, not the whole page
 def show() -> None:
+    """Add the time since the last tick, show the total and save it."""
     story = st.session_state.get("story")
     if story is None:
         return

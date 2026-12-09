@@ -46,11 +46,13 @@ def build_single_prompt_request(request: str) -> dict:
 
 
 def count(client: anthropic.Anthropic, req: dict) -> int:
+    """Input tokens a request would use, without running it."""
     kwargs = {k: req[k] for k in ("model", "system", "messages")}
     return client.messages.count_tokens(**kwargs).input_tokens
 
 
 def main():
+    """Print input tokens for one large prompt against the dynamic prompts."""
     client = get_client()
 
     print(f"{'request':50} {'single':>8} {'dynamic':>8} {'saved':>7}")

@@ -17,6 +17,7 @@ HEIGHT = 560  # of the whole component, in pixels
 
 
 def _sentences(paragraph: str) -> list:
+    """Split a paragraph into sentences."""
     return [s for s in re.split(r"(?<=[.!?])\s+|(?<=[.!?][\"”’'])\s+", paragraph.strip()) if s]
 
 
@@ -29,6 +30,7 @@ def paginate(story: str) -> tuple:
     pages, page, words = [], [], 0
 
     def turn():
+        """Finish the current page, if it has anything on it, and start an empty one."""
         nonlocal page, words
         if page:
             pages.append(page)
@@ -98,6 +100,7 @@ _BOOK = """<!doctype html>
 <script>
 const book = __BOOK__;
 const last = book.pages.length;  // page 0 is the cover
+// Shorthand for finding an element.
 const get = id => document.getElementById(id);
 const page = get("page");
 let current = 0, reading = false, run = 0, line = null;
@@ -115,6 +118,7 @@ function add(parent, tag, text, name) {
   return node;
 }
 
+// Show the current page, animating in the given direction.
 function draw(direction) {
   page.replaceChildren();
   if (current === 0) {
@@ -143,6 +147,7 @@ function draw(direction) {
   get("next").disabled = current === last;
 }
 
+// Turn to a page, if it exists.
 function go(number) {
   if (number < 0 || number > last || number === current) return;
   const direction = number > current ? "forward" : "back";
@@ -151,6 +156,7 @@ function go(number) {
   if (reading) readPage();  // carry on from the page now showing
 }
 
+// Silence the voice and clear the highlight.
 function stopReading() {
   reading = false;
   run++;  // ignores callbacks from sentences already queued
@@ -164,6 +170,7 @@ function readPage() {
   speechSynthesis.cancel();
   const spans = [...page.querySelectorAll("p span")];
   const texts = current === 0 ? [book.title] : spans.map(s => s.textContent);
+  // Speak sentence i; after the last one, turn the page.
   const say = i => {
     if (mine !== run) return;
     spans[i - 1]?.classList.remove("speaking");

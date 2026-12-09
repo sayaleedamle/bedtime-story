@@ -32,6 +32,7 @@ def theme_picker(age: int) -> None:
 
 
 def _submit_own_idea() -> None:
+    """Form callback: request a story for the typed idea, or ask for one."""
     idea = st.session_state.idea.strip()
     if idea:
         request_story(idea, st.session_state.age)
@@ -40,6 +41,7 @@ def _submit_own_idea() -> None:
 
 
 def own_idea_form() -> None:
+    """Text box for a story idea of the user's own."""
     st.markdown("#### Or make up your own")
     with st.form("new"):
         st.text_input("What kind of story do you want to hear?", max_chars=500,
@@ -48,6 +50,7 @@ def own_idea_form() -> None:
 
 
 def render() -> None:
+    """Draw the tab: age slider, themed idea cards and the free-text box."""
     age = st.slider("Child's age", 5, 10, 7, key="age")
     theme_picker(age)
     own_idea_form()

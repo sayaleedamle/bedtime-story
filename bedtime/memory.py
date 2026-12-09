@@ -20,17 +20,20 @@ _FILLER = set("a an the and or of to in on at with for from who that which is ar
 
 
 def _words(idea: str) -> set:
+    """The meaningful words of a story idea, for comparing ideas."""
     words = re.findall(r"[a-z]+", idea.lower())
     # Drop filler words and a plural or verb "s", so "stars" matches "star".
     return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words if w not in _FILLER}
 
 
 def similarity(first: str, second: str) -> float:
+    """Share of words two ideas have in common, from 0 (none) to 1 (all)."""
     a, b = _words(first), _words(second)
     return len(a & b) / len(a | b) if a and b else 0.0
 
 
 def _entries() -> list:
+    """Every saved story in the log, oldest first."""
     if not LOG_PATH.exists():
         return []
     entries = []

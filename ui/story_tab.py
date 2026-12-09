@@ -1,4 +1,4 @@
-"""The "Your story" tab: write or reuse a story, show it as a book, export and change it."""
+"""The "Your story" tab: write or reuse a story, show it as a book, export, ask about and change it."""
 
 import time
 
@@ -6,7 +6,7 @@ import streamlit as st
 
 from bedtime import Declined, adjust_story, create_story, get_client, memory
 
-from . import STORY_TAB, book, reading_timer
+from . import STORY_TAB, book, questions, reading_timer
 from .export import FORMATS, file_name
 
 
@@ -29,6 +29,7 @@ def run(waiting: str, label: str, action, *args) -> None:
 
 
 def write_new(client, idea: str, age: int, category: str | None):
+    """Write a story and save it to memory."""
     story = create_story(client, idea, age, category)
     memory.save(story)
     return story
@@ -50,6 +51,7 @@ def request_story(idea: str, age: int, category: str | None = None) -> None:
 
 
 def _reuse() -> None:
+    """Button callback: show the saved story."""
     idea, _, _, story, _ = st.session_state.pop("match")
     st.session_state.story = story
     st.session_state.origin = ("memory", None)
@@ -57,6 +59,7 @@ def _reuse() -> None:
 
 
 def _decline_match() -> None:
+    """Button callback: skip the saved story and write a new one."""
     idea, age, category, _, _ = st.session_state.pop("match")
     st.session_state.job = (idea, age, category)
 
@@ -77,6 +80,7 @@ def pending_story() -> None:
 
 
 def change_form() -> None:
+    """Box for asking for a change to the story."""
     if "story" not in st.session_state:
         return
     with st.form("edit", clear_on_submit=True):
@@ -96,6 +100,7 @@ def export_menu(text: str) -> None:
 
 
 def story_card(on_screen: bool) -> None:
+    """Show any message, then the story with its timer, export menu and questions."""
     if "notice" in st.session_state:
         st.warning(st.session_state.notice)
     if "story" in st.session_state:
@@ -104,6 +109,7 @@ def story_card(on_screen: bool) -> None:
         text = st.session_state.story.text
         st.iframe(book.book_html(text), height=book.HEIGHT)
         export_menu(text)
+        questions.render(st.session_state.story)
 
 
 def render(on_screen: bool) -> None:

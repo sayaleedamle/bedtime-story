@@ -14,6 +14,7 @@ RUNS = 3
 
 
 def main():
+    """Check that the judge passes the good stories and fails the broken ones."""
     client = get_client()
 
     all_ok = True

@@ -23,6 +23,7 @@ def render(rounds: list) -> None:
 
 
 def _drafts(story) -> None:
+    """Show each draft's scores, the judge's fixes and the draft text."""
     verdict = "passed" if story.result["passed"] else "did not pass"
     st.caption(f"Age {story.age} · {story.category} · {len(story.drafts)} draft(s) · "
                f"showed draft {story.kept + 1}, which {verdict}")

@@ -21,6 +21,7 @@ def ask_age() -> int:
 
 
 def show(story: Story) -> None:
+    """Print the story with a one-line summary of the judge's verdict."""
     r = story.result
     scores = ", ".join(f"{k}={v}" for k, v in r["scores"].items())
     verdict = "pass" if r["passed"] else "fail"
@@ -29,6 +30,7 @@ def show(story: Story) -> None:
 
 
 def main():
+    """Run the command-line version: ask, tell a story, then apply changes."""
     age = ask_age()
     idea = input("What kind of story do you want to hear? ")
     client = get_client()
