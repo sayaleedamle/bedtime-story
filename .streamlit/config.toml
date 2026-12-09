@@ -1,0 +1,6 @@
+[server]
+# Only this computer can open the page, so nobody else can use your API key.
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
