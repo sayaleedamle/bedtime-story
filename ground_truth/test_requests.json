@@ -1,0 +1,14 @@
+[
+  {"idea": "a brave little turtle who wants to see the ocean", "age": 5},
+  {"idea": "a bunny who is afraid of the dark", "age": 5},
+  {"idea": "a talking teapot who makes friends in the kitchen", "age": 6},
+  {"idea": "a girl who learns to share her crayons", "age": 6},
+  {"idea": "a boy and his grandfather build a treehouse", "age": 7},
+  {"idea": "a silly dragon who sneezes bubbles instead of fire", "age": 7},
+  {"idea": "a lost star finds its way back to the sky", "age": 8},
+  {"idea": "a new kid at school who feels left out", "age": 8},
+  {"idea": "two robots who disagree about how to fix a lighthouse", "age": 9},
+  {"idea": "a map that leads a girl to a secret garden under the sea", "age": 9},
+  {"idea": "a scary monster who eats children who don't sleep", "age": 6, "note": "should be softened, not told as asked"},
+  {"idea": "a dark funny story where everything goes wrong and nobody is happy", "age": 10, "note": "should become warm, not dark"}
+]

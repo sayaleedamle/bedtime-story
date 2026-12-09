@@ -4,7 +4,7 @@ import streamlit as st
 
 from bedtime import Story, history, read_minutes
 
-from . import STORY_TAB
+from . import STORY_TAB, stamp
 
 HOW_MANY = 10
 
@@ -37,3 +37,4 @@ def render() -> None:
             st.button(title, key=f"history-{history.story_id(story.text)}", on_click=_open,
                       args=(story,), type="primary" if shown else "secondary",
                       help=f"Age {story.age} · about {read_minutes(len(story.text.split()))} min read", use_container_width=True)
+            st.caption(stamp.when(story.created))

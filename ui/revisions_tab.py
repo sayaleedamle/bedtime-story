@@ -4,6 +4,8 @@ import streamlit as st
 
 from bedtime.config import CRITERIA, PASS_AVG, PASS_FLOOR, SAFETY_MIN, WEIGHTS
 
+from . import stamp
+
 # What each criterion is called on the page. The code keeps the short names.
 LABELS = {
     "age_fit": "Age-appropriate language",
@@ -75,7 +77,7 @@ def render(rounds: list) -> None:
             if story is None:
                 st.warning(message)
             elif story.from_memory:
-                st.caption("Reused from memory, so nothing was judged again. These are its original scores.")
+                st.caption(f"Written {stamp.when(story.created) or 'at an unknown time'}. Reused from memory, so nothing was judged again. These are its original scores.")
                 result = story.result
                 st.table({HEADER: NAMES, "score": [_score(result["scores"][c]) for c in ORDER],
                           "why": [_why_cell(result, c) for c in ORDER]})
@@ -99,7 +101,7 @@ def _why(result: dict, criterion: str) -> str:
 def _drafts(story) -> None:
     """Show each draft's scores, the judge's fixes and the draft text."""
     verdict = "passed" if story.result["passed"] else "did not pass"
-    st.caption(f"Age {story.age} · {story.category} · {len(story.drafts)} draft(s) · "
+    st.caption(f"{stamp.when(story.created) or 'Time not recorded'} · Age {story.age} · {story.category} · {len(story.drafts)} draft(s) · "
                f"showed draft {story.kept + 1}, which {verdict}")
 
     table = {HEADER: NAMES + [f"weighted average (good: {PASS_AVG} or more)", "words", "result"]}

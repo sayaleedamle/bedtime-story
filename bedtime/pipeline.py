@@ -7,6 +7,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 
 import anthropic
 
@@ -27,6 +28,11 @@ def _say(progress: Progress, message: str) -> None:
         progress(message)
 
 
+# Shown when the model gives no story at all, for example for an idea that is not suitable for children.
+NO_STORY = "I can't write a bedtime story about that one. Try a gentler idea, like a friendly animal or a cosy adventure."
+NO_CHANGE = "I couldn't make that change to the story, so I kept the current one. Try asking in a different way."
+
+
 class Declined(Exception):
     """No suitable story could be produced. The message is safe to show to the user."""
 
@@ -42,6 +48,7 @@ class Story:
     drafts: list = field(default_factory=list)  # every (text, result) the judge saw
     kept: int = 0  # index in drafts of the one shown
     from_memory: bool = False
+    created: str = ""  # when this text was written, as an ISO time; empty for stories saved before this was recorded
 
 
 def classify(client: anthropic.Anthropic, idea: str) -> str:
@@ -96,7 +103,8 @@ def _improve(client, category: str, request: str, age: int, draft: str, check_le
         draft = _write(client, revise_request(category, request, age, draft, result["fixes"]))
         revisions += 1
     text, result = drafts[kept]
-    return Story(text, category, age, request, result, revisions, drafts, kept)
+    created = datetime.now().isoformat(timespec="seconds")
+    return Story(text, category, age, request, result, revisions, drafts, kept, created=created)
 
 
 def create_story(client: anthropic.Anthropic, idea: str, age: int, category: str | None = None,
@@ -110,8 +118,13 @@ def create_story(client: anthropic.Anthropic, idea: str, age: int, category: str
         _say(progress, "Choosing the right kind of story…")
         category = classify(client, idea)
     _say(progress, "Writing the story…")
-    draft = _write(client, build_request(category, idea, age))
-    story = _improve(client, category, idea, age, draft, progress=progress)
+    try:
+        draft = _write(client, build_request(category, idea, age))
+        story = _improve(client, category, idea, age, draft, progress=progress)
+    except RuntimeError as exc:
+        # The model gave no story: it declined, or never produced one. Say so plainly, not "something went wrong".
+        print(f"No story written: {exc}")
+        raise Declined(NO_STORY) from exc
     if not story.result["safe"]:
         raise Declined("I couldn't write a suitable bedtime story for that. Try a different idea.")
     return story
@@ -127,9 +140,13 @@ def adjust_story(client: anthropic.Anthropic, story: Story, change: str, progres
         raise Declined("That isn't suitable for a bedtime story, so I left it as it was. Try another change.")
     req = change_request(story.category, story.request, story.age, story.text, change)
     _say(progress, "Rewriting the story…")
-    draft = _write(client, req)
-    request = f"{story.request}\nRequested change: {change}"
-    changed = _improve(client, story.category, request, story.age, draft, check_length=False, progress=progress)
+    try:
+        draft = _write(client, req)
+        request = f"{story.request}\nRequested change: {change}"
+        changed = _improve(client, story.category, request, story.age, draft, check_length=False, progress=progress)
+    except RuntimeError as exc:
+        print(f"No changed story written: {exc}")
+        raise Declined(NO_CHANGE) from exc
     if not changed.result["safe"]:
         raise Declined("That change would make the story unsuitable for bedtime, so I kept the current one.")
     return changed

@@ -1,50 +1,92 @@
-# Hippocratic AI Coding Assignment
-Welcome to the [Hippocratic AI](https://www.hippocraticai.com) coding assignment
+# Bedtime Stories
 
-## Instructions
-The attached code is a simple python script skeleton. Your goal is to take any simple bedtime story request and use prompting to tell a story appropriate for ages 5 to 10.
-- Incorporate a LLM judge to improve the quality of the story
-- Provide a block diagram of the system you create that illustrates the flow of the prompts and the interaction between judge, storyteller, user, and any other components you add
-- Do not change the openAI model that is being used. 
-- Please use your own openAI key, but do not include it in your final submission.
-- Otherwise, you may change any code you like or add any files
+A web app that tells a bedtime story for a child aged 5 to 10. A storyteller model writes it, a judge model scores it and asks for rewrites until it is good enough, and the child can read it as a book, hear it read aloud, ask questions about it or change it.
 
----
+The original assignment text is in [instructions.md](instructions.md).
 
-## Rules
-- This assignment is open-ended
-- You may use any resources you like with the following restrictions
-   - They must be resources that would be available to you if you worked here (so no other humans, no closed AIs, no unlicensed code, etc.)
-   - Allowed resources include but not limited to Stack overflow, random blogs, chatGPT et al
-   - You have to be able to explain how the code works, even if chatGPT wrote it
-- DO NOT PUSH THE API KEY TO GITHUB. OpenAI will automatically delete it
+## Run the web app
 
----
+You need Python 3.10 or newer and an Anthropic API key.
 
-## What does "tell a story" mean?
-It should be appropriate for ages 5-10. Other than that it's up to you. Here are some ideas to help get the brain-juices flowing!
-- Use story arcs to tell better stories
-- Allow the user to provide feedback or request changes
-- Categorize the request and use a tailored generation strategy for each category
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
----
+Create a file named `.env` in this folder with your key:
 
-## How will I be evaluated
-Good question. We want to know the following:
-- The efficacy of the system you design to create a good story
-- Are you comfortable using and writing a python script
-- What kinds of prompting strategies and agent design strategies do you use
-- Are the stories your tool creates good?
-- Can you understand and deconstruct a problem
-- Can you operate in an open-ended environment
-- Can you surprise us
+```
+ANTHROPIC_API_KEY=your-key-here
+```
 
----
+Then start the app:
 
-## Other FAQs
-- How long should I spend on this? 
-No more than 2-3 hours
-- Can I change what the input is? 
-Sure
-- How long should the story be?
-You decide
+```bash
+streamlit run app.py
+```
+
+It opens at http://localhost:8501. The `.env` file and the `data/` folder are in `.gitignore`, so the key and what people typed are never committed.
+
+Other commands:
+
+```bash
+python main.py                    # command line version
+python -m evals.calibrate         # judge test on the reference and broken stories
+python -m evals.compare_tokens    # token cost comparison
+python -m evals.ratings_vs_judge  # reader ratings against the judge's scores
+python -m evals.with_vs_without_judge  # 12 requests, scored with and without the judge
+```
+
+The judge test and the story features call the API and cost money.
+
+## What we built
+
+**Writing stories**
+- A router picks one of several story types, each with its own arc and an example story.
+- Prompts are tuned for three age bands (5-6, 7-8, 9-10), with different lengths and sentence styles.
+- Stories are kind and gentle: no violence, frightening villains or dark humor.
+- You can choose from ready-made ideas or describe your own.
+- Stories that are close to an earlier request can be reused from memory, unless they were disliked.
+
+**The judge**
+- Scores six criteria from 1 to 5, with a reason for each: age fit, safety, story arc, theme, engagement and coherence.
+- The criteria are weighted using AHP (pairwise comparisons), with safety counting most.
+- A story passes with a weighted average of 3.5 or more, no score below 3 and the right length. Otherwise it is revised, up to twice.
+- A story with a safety score below 4 is never shown.
+- The Judge revisions tab shows every draft's scores, why a draft failed, the fixes and the text.
+
+**Reading the story**
+- A book with page-turn animation, translucent arrows, and a cover.
+- Read aloud with sentence highlighting and voice speed.
+- Text size, page colour (yellow, white, black), flip or scroll layout and fullscreen.
+- Ask questions about the story, or ask for a change ("make it funnier"). Both are screened for suitability.
+- Export to PDF, Word or text.
+
+**Feedback and analytics**
+- Like or dislike with reasons, asked when the book ends.
+- A "Recently read" list of the last 10 stories.
+- Reading time per story, stored for later analysis.
+
+**Checking quality**
+- Reference and broken stories test whether the judge can tell good from bad.
+- A comparison of 12 requests with and without the judge, scored side by side.
+- A token comparison and a comparison of reader ratings with the judge's scores.
+
+## More
+
+- [docs/DIAGRAM.md](docs/DIAGRAM.md): block diagram of how the prompts flow
+- [docs/CHANGES.md](docs/CHANGES.md): everything built and why, plus known limitations
+- [docs/FUTURE_SCOPE.md](docs/FUTURE_SCOPE.md): what comes next
+
+## Layout
+
+```
+app.py          web app entry point
+main.py         command line version
+bedtime/        story pipeline, prompts, judge, weights, memory, analytics
+ui/             Streamlit pages and the book reader
+evals/          judge and cost tests
+ground_truth/   reference and broken stories
+docs/           diagram, change log, future scope
+```

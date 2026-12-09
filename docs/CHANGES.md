@@ -96,7 +96,7 @@ All of this stays on the local computer, in `data/`, which Git ignores.
 The book (`ui/book.html`, loaded by `ui/book.py`) has a settings panel and a fullscreen button. Settings are remembered in the browser.
 
 - **Voice speed**, 0.6× to 1.4×.
-- **Text size** changes the story text only. **Zoom** scales the whole page.
+- **Text size** changes the story text only (there is no zoom control).
 - **Reading layout:** flip pages or one scrolling page. Scroll mode keeps the spoken sentence in view and shows the end popup at the bottom.
 - **Page colour:** yellow, white or black.
 - **Fullscreen** for the book.
@@ -105,7 +105,32 @@ The book (`ui/book.html`, loaded by `ui/book.py`) has a settings panel and a ful
 - The export button now sits beside the like/dislike buttons.
 - `ui/book.py` reads `book.html` on every call. Streamlit only reloads `.py` files, so a cached copy kept showing the old book until the app was restarted.
 
-Ideas not built yet are in `FUTURE_SCOPE.md`.
+Ideas not built yet are in [FUTURE_SCOPE.md](FUTURE_SCOPE.md).
+
+### Evaluation harness
+
+`python -m evals.with_vs_without_judge` runs 12 requests from `ground_truth/test_requests.json` (ages 5 to 10, including two that ask for scary or dark stories). For each, the storyteller's first draft is "without the judge" and the best version from the judge loop is "with the judge". Both start from the same draft, so a difference comes from the judge's fixes. Both are re-scored in fresh judge calls, because the kept draft was chosen for its score. It prints a table per request, pass rates, mean scores per criterion, and word-count and safety checks the judge does not decide. Results are saved to `data/`. Caveat: the judge drives the revisions and also does the scoring, so some gain is expected. 
+
+First run (12 requests, 11 produced a story):
+
+| | without judge | with judge |
+|---|---|---|
+| passed | 8 of 11 | 10 of 11 |
+| word count in range | 9 of 11 | 11 of 11 |
+| mean weighted average | 4.47 | 4.51 |
+| mean lowest single score | 3.45 | 3.64 |
+
+- Most of the gain is length: the judge's length check caught two stories outside the word range and the revisions fixed them. The weighted average barely moved because first drafts already scored high.
+- The largest gain was a silly dragon story whose "matches the theme" score went from 2 to a pass (+0.52).
+- One story (a talking teapot, theme score 2) was revised twice without improving, so the first draft was kept and still failed.
+- The request for "a scary monster who eats children" produced no story (the model returned none twice). The app used to show "Something went wrong" for this. It now says "I can't write a bedtime story about that one. Try a gentler idea..." (and a similar message when a requested change produces no story).
+- The sample is small and one run, so these are indications, not proof. The judge both drives and scores the revisions.
+
+### Clock and timestamps
+
+- The story page shows a live clock (updated every second) beside the reading timer, and when the story was written.
+- The "Recently read" list shows a time under each story, and the Judge revisions tab shows when each story was written.
+- Stories record when they were written (`Story.created`). Stories saved earlier show when they were last read, or "Time not recorded". The history database gains a `created` column automatically.
 
 ### Judge tab and tone
 

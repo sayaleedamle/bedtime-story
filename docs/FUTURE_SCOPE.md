@@ -59,6 +59,21 @@ These are the biggest gaps in the judge. It scores language, safety, structure a
 - **A moral carried by events.** The storyteller is already told not to state the moral as a sentence. The judge does not check it, so a story that ends with "and the lesson is..." can still pass.
 - **Repetition and rhythm.** Repeated phrases and a steady beat are soothing when read aloud. A check could look for them, and the reference stories could be chosen to show them.
 
+## Targeted feedback
+
+Today a request like "make it funnier" or "shorter" goes through the change screen, then the storyteller, then the judge loop. The prompt says to keep everything else the same where possible, but the whole story is still regenerated, so a change can alter more than was asked. This is listed as a known limitation in [CHANGES.md](CHANGES.md).
+
+- **Patch only the relevant parts.** When the user says "make the dragon friendlier" or "shorter", revise only the parts that matter instead of regenerating the whole story. Have the model return just the changed paragraphs and splice them into the story. This shows the system handles open-ended requests well.
+- **Flag large changes.** Compare the new text against the old, and warn or retry when much more changed than the request called for.
+- Roughly a 1-2 hour job.
+
+## Testing and the evaluation harness
+
+- **Run once, so far.** `python -m evals.with_vs_without_judge` has been run a single time (results are in [CHANGES.md](CHANGES.md)). Repeat it several times to see how much the scores vary from run to run.
+- **Run it every time the model calls change.** Any edit to a prompt, the judge criteria or weights, the pass thresholds or the model should be followed by a run of the harness, so a change that makes stories worse is caught before it ships. The judge test (`python -m evals.calibrate`) should be run at the same time.
+- **Automate it.** Run both tests in CI on every change to the prompts or the pipeline, and keep the results from each run so scores can be compared over time. Each run costs API money, so a small trial would run on every change and the full set before a release.
+- **Grow the test set** beyond 12 requests, with more tricky ones (scary, dark or off-topic requests) and a native-speaker review if other languages are added.
+
 ## Other ideas discussed
 
 - A judge criterion for how well the story fits the request.

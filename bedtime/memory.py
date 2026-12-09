@@ -59,6 +59,7 @@ def save(story: Story) -> None:
         return
     _append(LOG_PATH, {
         "saved": datetime.now().isoformat(timespec="seconds"),
+        "created": story.created,
         "idea": story.request,
         "age": story.age,
         "category": story.category,
@@ -117,5 +118,6 @@ def find_similar(idea: str, age: int):
         return None
     # Closest first; on a tie, the most recent.
     _, e = max(scored, key=lambda pair: (pair[0], pair[1]["saved"]))
-    story = Story(e["text"], e["category"], age, e["idea"], e["result"], revisions=0, from_memory=True)
+    story = Story(e["text"], e["category"], age, e["idea"], e["result"], revisions=0, from_memory=True,
+                  created=e.get("created", e["saved"]))
     return story, e["idea"]
