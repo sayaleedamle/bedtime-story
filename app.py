@@ -5,7 +5,8 @@ Run `streamlit run app.py`
 
 import streamlit as st
 
-from ui import CHOOSE_TAB, JUDGE_TAB, STORY_TAB, choose_tab, revisions_tab, story_tab
+from ui import (CHOOSE_TAB, JUDGE_TAB, STORY_TAB, choose_tab, history_panel,
+                revisions_tab, story_tab)
 
 st.set_page_config(page_title="Bedtime Stories", page_icon="🌙")
 st.title("🌙 Bedtime Stories")
@@ -22,3 +23,5 @@ with reading:
 # Drawn after the story tab, so it includes the round that just ran.
 with judging:
     revisions_tab.render(st.session_state.rounds)
+# Also after the story tab, so a story just opened is already in the list.
+history_panel.render()

@@ -1,13 +1,12 @@
 """A clock on the story page that records how long each story stays open."""
 
-import hashlib
 import time
 import uuid
 from datetime import datetime
 
 import streamlit as st
 
-from bedtime import analytics
+from bedtime import analytics, history
 
 # Most time one tick may add, so a sleeping computer isn't counted as reading.
 MAX_GAP = 5.0
@@ -46,10 +45,14 @@ def show() -> None:
     story = st.session_state.get("story")
     if story is None:
         return
-    story_id = hashlib.sha256(story.text.encode()).hexdigest()[:16]
+    story_id = history.story_id(story.text)
     visit = st.session_state.get("visit")
     if visit is None or visit["row"]["story_id"] != story_id:
         visit = st.session_state.visit = _start(story, story_id)
+        try:
+            history.remember(story)
+        except Exception as exc:  # a logging fault must not spoil the story
+            print(f"Story not added to history: {type(exc).__name__}: {exc}")
 
     now = time.monotonic()
     visit["row"]["seconds"] = round(visit["row"]["seconds"] + min(now - visit["last_tick"], MAX_GAP), 1)

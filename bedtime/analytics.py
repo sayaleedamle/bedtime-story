@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS visits (
     story_id      TEXT NOT NULL,     -- same story text, same id
     started_at    TEXT NOT NULL,     -- local time
     seconds       REAL NOT NULL,     -- time the story was open
-    source        TEXT NOT NULL,     -- new, change or memory
+    source        TEXT NOT NULL,     -- new, change, memory or history
     write_seconds REAL,              -- time to write it; empty for memory
     title         TEXT NOT NULL,
     idea          TEXT NOT NULL,     -- what was originally asked for
