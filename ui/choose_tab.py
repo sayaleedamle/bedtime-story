@@ -9,6 +9,16 @@ from .ideas import IDEAS, THEMES
 from .story_tab import request_story
 
 
+# Larger text for the age slider: its label and the numbers on it.
+_AGE_STYLE = """
+<style>
+.st-key-age [data-testid="stWidgetLabel"] p { font-size: 1.5rem; font-weight: 700; }
+.st-key-age [data-testid="stSliderThumbValue"],
+.st-key-age [data-testid="stSliderTickBar"] * { font-size: 1.25rem; }
+</style>
+"""
+
+
 def theme_picker(age: int) -> None:
     """Recommended themes, each with ready-made stories for the child's age shown as cards."""
     band = age_band(age)
@@ -51,6 +61,7 @@ def own_idea_form() -> None:
 
 def render() -> None:
     """Draw the tab: age slider, themed idea cards and the free-text box."""
+    st.html(_AGE_STYLE)
     age = st.slider("Child's age", 5, 10, 7, key="age")
     theme_picker(age)
     own_idea_form()

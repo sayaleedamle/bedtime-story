@@ -1,7 +1,9 @@
-"""A log of stories that passed the judge, so a similar request can reuse one.
+"""A log of stories that passed the judge, so a similar request can reuse one,
+and of what readers liked or disliked.
 
+Disliked stories are not offered again.
 Similarity is plain word overlap between story ideas: no API calls and nothing to install.
-The log stays on this computer (data/ is ignored by git).
+Both logs stay on this computer (data/ is ignored by git).
 """
 
 import json
@@ -9,6 +11,7 @@ import re
 from datetime import datetime
 
 from .config import ROOT, age_band
+from .history import story_id
 from .pipeline import Story
 
 LOG_PATH = ROOT / "data" / "story_log.jsonl"
@@ -32,12 +35,17 @@ def similarity(first: str, second: str) -> float:
     return len(a & b) / len(a | b) if a and b else 0.0
 
 
-def _entries() -> list:
-    """Every saved story in the log, oldest first."""
-    if not LOG_PATH.exists():
+def _feedback_path():
+    """The ratings file, kept beside the story log."""
+    return LOG_PATH.with_name("feedback.jsonl")
+
+
+def _read(path) -> list:
+    """Every entry in a log file, oldest first."""
+    if not path.exists():
         return []
     entries = []
-    for line in LOG_PATH.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         try:
             entries.append(json.loads(line))
         except json.JSONDecodeError:
@@ -49,23 +57,51 @@ def save(story: Story) -> None:
     """Add a new story to the log. Only stories that passed the judge are kept."""
     if not (story.result["passed"] and story.result["safe"]):
         return
-    LOG_PATH.parent.mkdir(exist_ok=True)
-    entry = {
+    _append(LOG_PATH, {
         "saved": datetime.now().isoformat(timespec="seconds"),
         "idea": story.request,
         "age": story.age,
         "category": story.category,
         "text": story.text,
         "result": story.result,
-    }
-    with LOG_PATH.open("a", encoding="utf-8") as log:
+    })
+
+
+def _append(path, entry: dict) -> None:
+    """Add one entry to a log file."""
+    path.parent.mkdir(exist_ok=True)
+    with path.open("a", encoding="utf-8") as log:
         log.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def save_feedback(story: Story, liked: bool | None) -> None:
+    """Record a like (True), a dislike (False) or a rating taken back (None)."""
+    _append(_feedback_path(), {
+        "saved": datetime.now().isoformat(timespec="seconds"),
+        "title": story.text.strip().partition("\n")[0].strip("#* "),
+        "rating": {True: "like", False: "dislike", None: None}[liked],
+        "story_id": story_id(story.text),
+        "idea": story.request,
+        "age": story.age,
+        "category": story.category,
+    })
+
+
+def _ratings() -> dict:
+    """story_id -> latest rating. Later entries replace earlier ones."""
+    return {e["story_id"]: e["rating"] for e in _read(_feedback_path())}
+
+
+def rating(story: Story) -> bool | None:
+    """Whether this story was liked (True), disliked (False) or not rated (None)."""
+    return {"like": True, "dislike": False}.get(_ratings().get(story_id(story.text)))
 
 
 def find_similar(idea: str, age: int):
     """Return (Story, its original idea) for the closest saved story in this age band, or None."""
-    band = age_band(age)
-    scored = [(similarity(idea, e["idea"]), e) for e in _entries() if age_band(e["age"]) == band]
+    band, ratings = age_band(age), _ratings()
+    scored = [(similarity(idea, e["idea"]), e) for e in _read(LOG_PATH)
+              if age_band(e["age"]) == band and ratings.get(story_id(e["text"])) != "dislike"]
     scored = [pair for pair in scored if pair[0] >= MIN_SIMILARITY]
     if not scored:
         return None

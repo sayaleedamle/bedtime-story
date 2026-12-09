@@ -6,7 +6,7 @@ import streamlit as st
 
 from bedtime import Declined, adjust_story, create_story, get_client, memory
 
-from . import STORY_TAB, book, questions, reading_timer
+from . import STORY_TAB, book, questions, rating, reading_timer
 from .export import FORMATS, file_name
 
 
@@ -100,7 +100,7 @@ def export_menu(text: str) -> None:
 
 
 def story_card(on_screen: bool) -> None:
-    """Show any message, then the story with its timer, export menu and questions."""
+    """Show any message, then the story with its timer, rating, export menu and questions."""
     if "notice" in st.session_state:
         st.warning(st.session_state.notice)
     if "story" in st.session_state:
@@ -108,6 +108,7 @@ def story_card(on_screen: bool) -> None:
             reading_timer.show()
         text = st.session_state.story.text
         st.iframe(book.book_html(text), height=book.HEIGHT)
+        rating.render(st.session_state.story)
         export_menu(text)
         questions.render(st.session_state.story)
 
